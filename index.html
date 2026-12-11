@@ -115,43 +115,7 @@
                 <h2 class="block-title">次のレースの予想</h2>
             </div>
 
-            <div class="race-info-bar">
-                <div class="select-group">
-                    <label>レース場</label>
-                    <select id="race-place-2" class="select-box">
-                        <option value="--" selected>--</option>
-                        <option value="東京">東京</option>
-                        <option value="中山">中山</option>
-                        <option value="阪神">阪神</option>
-                        <option value="京都">京都</option>
-                        <option value="中京">中京</option>
-                        <option value="札幌">札幌</option>
-                        <option value="函館">函館</option>
-                        <option value="福島">福島</option>
-                        <option value="新潟">新潟</option>
-                        <option value="小倉">小倉</option>
-                    </select>
-                </div>
-
-                <!-- R番号：6列2行のボタンパネル -->
-                <div class="select-group">
-                    <label>R番号</label>
-                    <div id="race-num-grid-2" class="race-num-grid">
-                        <button class="btn-rnum" data-r="1">1</button>
-                        <button class="btn-rnum" data-r="2">2</button>
-                        <button class="btn-rnum" data-r="3">3</button>
-                        <button class="btn-rnum" data-r="4">4</button>
-                        <button class="btn-rnum" data-r="5">5</button>
-                        <button class="btn-rnum" data-r="6">6</button>
-                        <button class="btn-rnum" data-r="7">7</button>
-                        <button class="btn-rnum" data-r="8">8</button>
-                        <button class="btn-rnum" data-r="9">9</button>
-                        <button class="btn-rnum" data-r="10">10</button>
-                        <button class="btn-rnum" data-r="11">11</button>
-                        <button class="btn-rnum" data-r="12">12</button>
-                    </div>
-                </div>
-
+            <div class="race-info-bar race-info-bar-next">
                 <div class="action-btn-group">
                     <!-- クリアボタン -->
                     <button id="btn-clear-2" class="btn-icon btn-clear" title="予想印のみ消去">
@@ -286,6 +250,17 @@
                     </div>
                     <input type="text" id="paddock-recommend-input" class="input-cell paddock-recommend-input" placeholder="例: 1.2.3.5.12">
                     <button id="btn-paddock-recommend-apply" class="btn-sub btn-ai-exec paddock-recommend-apply-btn">反映</button>
+                </div>
+
+                <!-- 全レースの頭数を一括設定 -->
+                <div class="race-count-import-card">
+                    <div class="race-count-import-header">
+                        <div class="race-count-import-title">全レースの頭数を一括設定</div>
+                        <button id="btn-race-count-import-clear" class="btn-sub btn-import-clear">クリア</button>
+                    </div>
+                    <textarea id="race-count-import-text" class="race-count-import-textarea" placeholder="例: 5回 中山 3日目&#10;1R&#10;09:55 ダ1200m 16頭&#10;2R&#10;10:25 ダ1800m 16頭"></textarea>
+                    <button id="btn-race-count-import" class="btn-sub btn-ai-exec race-count-import-btn">解析して一括設定</button>
+                    <div id="race-count-import-status" class="race-count-import-status" aria-live="polite"></div>
                 </div>
             </div>
         </section>

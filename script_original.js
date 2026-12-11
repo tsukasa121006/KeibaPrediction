@@ -22,7 +22,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 切り替え直前の状態（現在表示中のレース情報）を正確に保持する変数
     let currentRace1 = { place: '--', num: '--' };
-    let currentRace2 = { place: '--', num: '--' };
 
     // 初期化実行
     initPredictTable('table-predict-1', 'btn-del-1');
@@ -230,6 +229,139 @@ document.addEventListener('DOMContentLoaded', () => {
         saveCurrentData();
     }
 
+    function parseRaceHorseCountText(text) {
+        const entriesByKey = new Map();
+        const seenRaces = new Map();
+        const errors = [];
+        let place = '';
+        let raceNumber = null;
+
+        text.replace(/\r/g, '').split('\n').forEach((line, index) => {
+            const venueMatch = line.match(/(?:\d+回\s*)?(東京|中山|阪神|京都|中京|札幌|函館|福島|新潟|小倉)\s*\d+日目/);
+            if (venueMatch) {
+                place = venueMatch[1];
+                raceNumber = null;
+                return;
+            }
+
+            const raceMatch = line.match(/^\s*(\d{1,2})R\s*$/);
+            if (raceMatch) {
+                const rNum = Number(raceMatch[1]);
+                raceNumber = null;
+                if (!place) {
+                    errors.push(`第${index + 1}行: レース場がありません`);
+                } else if (rNum < 1 || rNum > 12) {
+                    errors.push(`第${index + 1}行: R番号が不正です`);
+                } else {
+                    raceNumber = rNum;
+                    seenRaces.set(`${place}_${rNum}`, { place, raceNumber: rNum, hasCount: false });
+                }
+                return;
+            }
+
+            const countMatch = line.match(/(\d{1,2})頭/);
+            if (countMatch) {
+                const count = Number(countMatch[1]);
+                if (!place || !raceNumber) {
+                    errors.push(`第${index + 1}行: レース場・R番号に対応しない頭数です`);
+                    return;
+                }
+
+                const key = `${place}_${raceNumber}`;
+                const seenRace = seenRaces.get(key);
+                if (seenRace) seenRace.hasCount = true;
+
+                if (count < 5 || count > 18) {
+                    errors.push(`第${index + 1}行: ${place} ${raceNumber}Rの頭数が不正です`);
+                    return;
+                }
+
+                entriesByKey.set(key, { place, raceNumber, horseCount: count });
+            }
+        });
+
+        seenRaces.forEach(race => {
+            if (!race.hasCount) {
+                errors.push(`${race.place} ${race.raceNumber}Rの頭数が見つかりません`);
+            }
+        });
+
+        return { entries: Array.from(entriesByKey.values()), errors };
+    }
+
+    function saveParsedHorseCounts(entries) {
+        const savedData = loadFromLocalStorage() || { savedDate: getTodayString(), races: {} };
+        savedData.savedDate = getTodayString();
+        if (!savedData.races) savedData.races = {};
+
+        entries.forEach(entry => {
+            const key = `${entry.place}_${entry.raceNumber}`;
+            const raceData = savedData.races[key] || {};
+            const paddock = raceData.paddock || {};
+            raceData.paddock = { ...paddock, horseCount: String(entry.horseCount) };
+            savedData.races[key] = raceData;
+        });
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData));
+    }
+
+    function setRaceCountImportStatus(message, type) {
+        const status = document.getElementById('race-count-import-status');
+        if (!status) return;
+        status.textContent = message;
+        status.className = `race-count-import-status ${type}`;
+    }
+
+    function applyRaceCountImport() {
+        const textarea = document.getElementById('race-count-import-text');
+        const parsed = parseRaceHorseCountText(textarea?.value || '');
+
+        if (parsed.entries.length === 0) {
+            const detail = parsed.errors.length > 0 ? ` ${parsed.errors.join(' / ')}` : '';
+            setRaceCountImportStatus(`解析できるレースがありません。${detail}`, 'error');
+            return;
+        }
+
+        saveParsedHorseCounts(parsed.entries);
+
+        const currentEntry = parsed.entries.find(entry =>
+            entry.place === currentRace1.place && entry.raceNumber === Number(currentRace1.num)
+        );
+        if (currentEntry) {
+            const select = document.getElementById('paddock-horse-count');
+            if (select) select.value = String(currentEntry.horseCount);
+
+            const currentScores = {};
+            document.querySelectorAll('.input-paddock-score').forEach(input => {
+                if (input.value.trim() !== '') {
+                    currentScores[input.dataset.horseNum] = input.value;
+                }
+            });
+
+            const highlighted = [];
+            document.querySelectorAll('#table-paddock-score tbody tr').forEach(tr => {
+                if (tr.children[1].classList.contains('paddock-highlight')) {
+                    highlighted.push(tr.children[0].textContent.trim());
+                }
+            });
+
+            updatePaddockTable(currentEntry.horseCount, currentScores, highlighted);
+            saveCurrentData();
+        }
+
+        const detail = parsed.errors.length > 0 ? ` 解析できなかった項目: ${parsed.errors.join(' / ')}` : '';
+        setRaceCountImportStatus(
+            `${parsed.entries.length}レースの頭数を設定しました。${detail}`,
+            parsed.errors.length > 0 ? 'warning' : 'success'
+        );
+    }
+
+    function clearRaceCountImport() {
+        const textarea = document.getElementById('race-count-import-text');
+        if (textarea) textarea.value = '';
+        setRaceCountImportStatus('', '');
+    }
+
     // イベントリスナーの一括設定
     function setupEventListeners() {
         document.getElementById('btn-add-1').addEventListener('click', () => {
@@ -264,12 +396,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // --- ブロック1: レース場・R番号変更処理 ---
         function changeRaceBlock1(targetPlace, targetNum) {
-            saveBlockByKey('table-predict-1', currentRace1.place, currentRace1.num, 'import-text-1', true);
+            saveCurrentData();
 
             currentRace1.place = targetPlace;
             currentRace1.num = targetNum;
 
             loadBlockData('table-predict-1', currentRace1.place, currentRace1.num, 'import-text-1');
+            loadBlockData('table-predict-2', currentRace1.place, currentRace1.num, 'import-text-2');
             saveCurrentStatesOnly();
         }
 
@@ -290,36 +423,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currentRace1.place === targetPlace && currentRace1.num === targetNum) return;
 
             changeRaceBlock1(targetPlace, targetNum);
-        });
-
-        // --- ブロック2: レース場・R番号変更処理 ---
-        function changeRaceBlock2(targetPlace, targetNum) {
-            saveBlockByKey('table-predict-2', currentRace2.place, currentRace2.num, 'import-text-2', false);
-
-            currentRace2.place = targetPlace;
-            currentRace2.num = targetNum;
-
-            loadBlockData('table-predict-2', currentRace2.place, currentRace2.num, 'import-text-2');
-            saveCurrentStatesOnly();
-        }
-
-        document.querySelectorAll('#race-num-grid-2 .btn-rnum').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const targetNum = btn.dataset.r;
-                const targetPlace = document.getElementById('race-place-2').value;
-                if (currentRace2.place === targetPlace && currentRace2.num === targetNum) return;
-
-                setSelectedRaceNum('race-num-grid-2', targetNum);
-                changeRaceBlock2(targetPlace, targetNum);
-            });
-        });
-
-        document.getElementById('race-place-2')?.addEventListener('change', (e) => {
-            const targetPlace = e.target.value;
-            const targetNum = getSelectedRaceNum('race-num-grid-2');
-            if (currentRace2.place === targetPlace && currentRace2.num === targetNum) return;
-
-            changeRaceBlock2(targetPlace, targetNum);
         });
 
         document.getElementById('btn-clear-1').addEventListener('click', () => {
@@ -397,6 +500,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // パドック推奨馬の反映・クリアボタン
         document.getElementById('btn-paddock-recommend-apply').addEventListener('click', applyPaddockRecommend);
         document.getElementById('btn-paddock-recommend-clear').addEventListener('click', clearPaddockRecommend);
+        document.getElementById('btn-race-count-import').addEventListener('click', applyRaceCountImport);
+        document.getElementById('btn-race-count-import-clear').addEventListener('click', clearRaceCountImport);
     }
 
     // Twitterテキスト解析関数
@@ -719,17 +824,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function migrateData() {
-        document.getElementById('race-place-1').value = document.getElementById('race-place-2').value;
-        const place2Val = document.getElementById('race-place-2').value;
-        const r2Val = getSelectedRaceNum('race-num-grid-2');
-
-        setSelectedRaceNum('race-num-grid-1', r2Val);
-
-        currentRace1.place = place2Val;
-        currentRace1.num = r2Val;
-
-        loadBlockData('table-predict-1', currentRace1.place, currentRace1.num, 'import-text-1');
-
+        const nextRows = getTableData('table-predict-2');
+        restoreTable('table-predict-1', nextRows);
+        document.getElementById('import-text-1').value = document.getElementById('import-text-2').value;
         saveCurrentData();
         updateDelButtonState('table-predict-1', 'btn-del-1');
         clearMarks('table-predict-2');
@@ -745,6 +842,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!savedData.races) savedData.races = {};
 
         const key = `${place}_${num}`;
+        const blockKey = tableId === 'table-predict-1' ? 'block1' : 'block2';
+        const raceData = savedData.races[key] || {};
         const blockData = {
             rows: getTableData(tableId),
             importText: document.getElementById(textareaId)?.value || ''
@@ -767,23 +866,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
-            blockData.paddock = {
+            raceData.paddock = {
                 horseCount: paddockHorseCount,
                 scores: paddockScores,
                 recommendText: recommendText,
                 highlighted: highlighted
             };
-        } else if (savedData.races[key]?.paddock) {
-            blockData.paddock = savedData.races[key].paddock;
         }
 
-        savedData.races[key] = blockData;
+        raceData[blockKey] = blockData;
+        savedData.races[key] = raceData;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData));
     }
 
     function saveCurrentData() {
         saveBlockByKey('table-predict-1', currentRace1.place, currentRace1.num, 'import-text-1', true);
-        saveBlockByKey('table-predict-2', currentRace2.place, currentRace2.num, 'import-text-2', false);
+        saveBlockByKey('table-predict-2', currentRace1.place, currentRace1.num, 'import-text-2', false);
         saveCurrentStatesOnly();
     }
 
@@ -792,9 +890,7 @@ document.addEventListener('DOMContentLoaded', () => {
         savedData.savedDate = getTodayString();
         savedData.currentStates = {
             place1: currentRace1.place,
-            num1: currentRace1.num,
-            place2: currentRace2.place,
-            num2: currentRace2.num
+            num1: currentRace1.num
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData));
     }
@@ -807,8 +903,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.currentStates) {
             currentRace1.place = data.currentStates.place1 || '--';
             currentRace1.num = data.currentStates.num1 || '--';
-            currentRace2.place = data.currentStates.place2 || '--';
-            currentRace2.num = data.currentStates.num2 || '--';
 
             const place1 = document.getElementById('race-place-1');
             if (place1) place1.value = currentRace1.place;
@@ -816,20 +910,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 setSelectedRaceNum('race-num-grid-1', currentRace1.num);
             }
 
-            const place2 = document.getElementById('race-place-2');
-            if (place2) place2.value = currentRace2.place;
-            if (currentRace2.num !== '--') {
-                setSelectedRaceNum('race-num-grid-2', currentRace2.num);
-            }
         }
 
         loadBlockData('table-predict-1', currentRace1.place, currentRace1.num, 'import-text-1');
-        loadBlockData('table-predict-2', currentRace2.place, currentRace2.num, 'import-text-2');
+        loadBlockData('table-predict-2', currentRace1.place, currentRace1.num, 'import-text-2');
     }
 
     // 入力イベント経由の自動保存リスナー
     document.addEventListener('input', (e) => {
-        if (e.target.id === 'race-place-1' || e.target.id === 'race-place-2' || e.target.id === 'paddock-recommend-input') return;
+        if (e.target.id === 'race-place-1' || e.target.id === 'paddock-recommend-input') return;
         saveCurrentData();
     });
 
@@ -893,9 +982,11 @@ function loadBlockData(tableId, place, num, textareaId) {
         const raceData = savedData.races[key];
 
         if (raceData) {
-            restoreTable(tableId, raceData.rows);
+            const blockKey = tableId === 'table-predict-1' ? 'block1' : 'block2';
+            const blockData = raceData[blockKey] || raceData;
+            restoreTable(tableId, blockData.rows);
             const textarea = document.getElementById(textareaId);
-            if (textarea) textarea.value = raceData.importText || '';
+            if (textarea) textarea.value = blockData.importText || '';
 
             if (tableId === 'table-predict-1') {
                 const paddockData = raceData.paddock || { horseCount: '18', scores: {}, recommendText: '', highlighted: [] };

@@ -131,6 +131,10 @@ body {
     flex-wrap: wrap;
 }
 
+.race-info-bar-next {
+    justify-content: flex-end;
+}
+
 .select-group {
     display: flex;
     flex-direction: column;
@@ -540,6 +544,69 @@ body {
 
 .paddock-recommend-apply-btn {
     width: 100%;
+}
+
+/* 全レースの頭数一括設定 */
+.race-count-import-card {
+    margin-top: 12px;
+    background: #fafbfc;
+    border: 1px dashed var(--primary-green);
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.race-count-import-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.race-count-import-title {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: var(--primary-green);
+}
+
+.race-count-import-textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    resize: vertical;
+    margin-bottom: 6px;
+    background: #fff;
+}
+
+.race-count-import-textarea:focus {
+    outline: 2px solid var(--accent-gold);
+}
+
+.race-count-import-btn {
+    width: 100%;
+}
+
+.race-count-import-status {
+    margin-top: 8px;
+    min-height: 1.2em;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #666;
+}
+
+.race-count-import-status.success {
+    color: #2d5a27;
+}
+
+.race-count-import-status.warning {
+    color: #8a5a00;
+}
+
+.race-count-import-status.error {
+    color: #b00020;
 }
 
 /* パドック推奨馬の薄い黄色ハイライト */

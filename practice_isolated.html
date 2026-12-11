@@ -446,6 +446,9 @@
             }
         };
 
+        let practiceStateLoaded = false;
+        let pendingAggregationRace = null;
+
         let currentBatchMode = null;
         let pendingIndividualAction = null;
         let pendingCartAction = null;
@@ -701,6 +704,14 @@
             await loadFromLocalStorage();
             initHorseCountDropdown();
             initRaceNumberGrid();
+            practiceStateLoaded = true;
+            if (pendingAggregationRace) {
+                await applyAggregationRaceCondition(
+                    pendingAggregationRace.place,
+                    pendingAggregationRace.raceNumber
+                );
+                pendingAggregationRace = null;
+            }
             renderSubModeButtons();
             renderHorseTable();
             renderResultTable();
@@ -787,6 +798,18 @@
             renderResultTable();
             updateCartBadge();
             saveConditionState();
+        }
+
+        async function applyAggregationRaceCondition(place, raceNumber) {
+            const normalizedPlace = place || '';
+            const normalizedRaceNumber = normalizedPlace && raceNumber ? Number(raceNumber) : null;
+            APP_STATE.racePlace = normalizedPlace;
+            APP_STATE.raceNumber = normalizedRaceNumber;
+
+            const placeSelect = document.getElementById('race-place');
+            if (placeSelect) placeSelect.value = normalizedPlace;
+            initRaceNumberGrid();
+            await onRaceConditionChange(true);
         }
 
         function resetCurrentSelectionToDefault() {
@@ -3052,6 +3075,20 @@
                 alert('履歴のエクスポートに失敗しました。');
             }
         }
+
+        window.addEventListener('message', (event) => {
+            if (event.source !== window.parent || event.data?.type !== 'set-aggregation-race') return;
+            const race = {
+                place: event.data.place || '',
+                raceNumber: event.data.raceNumber ? Number(event.data.raceNumber) : null
+            };
+
+            if (practiceStateLoaded) {
+                applyAggregationRaceCondition(race.place, race.raceNumber);
+            } else {
+                pendingAggregationRace = race;
+            }
+        });
 
     </script>
 </body>
