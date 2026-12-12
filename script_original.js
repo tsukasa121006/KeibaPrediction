@@ -687,7 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 msg += '\n（一致する予想家がいないため、空欄または新規追加行に入力しました）';
             }
             alert(msg);
-            saveCurrentData();
+            saveCurrentBlock(tableId);
         } else {
             alert('有効な予想印（◎◯▲☆★△と馬番）が見つかりませんでした。');
         }
@@ -704,7 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const markInputs = document.querySelectorAll(`#${tableId} .input-mark`);
         markInputs.forEach(input => input.value = '');
 
-        saveCurrentData();
+        saveCurrentBlock(tableId);
     }
 
     let clearTargetTableId = null;
@@ -885,6 +885,13 @@ document.addEventListener('DOMContentLoaded', () => {
         saveCurrentStatesOnly();
     }
 
+    function saveCurrentBlock(tableId) {
+        const isBlock1 = tableId === 'table-predict-1';
+        const textareaId = isBlock1 ? 'import-text-1' : 'import-text-2';
+        saveBlockByKey(tableId, currentRace1.place, currentRace1.num, textareaId, isBlock1);
+        saveCurrentStatesOnly();
+    }
+
     function saveCurrentStatesOnly() {
         const savedData = loadFromLocalStorage() || { savedDate: getTodayString(), races: {} };
         savedData.savedDate = getTodayString();
@@ -983,10 +990,16 @@ function loadBlockData(tableId, place, num, textareaId) {
 
         if (raceData) {
             const blockKey = tableId === 'table-predict-1' ? 'block1' : 'block2';
-            const blockData = raceData[blockKey] || raceData;
-            restoreTable(tableId, blockData.rows);
-            const textarea = document.getElementById(textareaId);
-            if (textarea) textarea.value = blockData.importText || '';
+            const blockData = raceData[blockKey] ||
+                (Array.isArray(raceData.rows) ? raceData : null);
+
+            if (blockData) {
+                restoreTable(tableId, blockData.rows);
+                const textarea = document.getElementById(textareaId);
+                if (textarea) textarea.value = blockData.importText || '';
+            } else {
+                initBlockDefault(tableId, textareaId);
+            }
 
             if (tableId === 'table-predict-1') {
                 const paddockData = raceData.paddock || { horseCount: '18', scores: {}, recommendText: '', highlighted: [] };
